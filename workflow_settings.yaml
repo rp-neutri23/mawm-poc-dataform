@@ -1,0 +1,9 @@
+# Dataform project settings. The only file to edit per environment.
+defaultProject: cardinal-poc-515910
+defaultLocation: US                  # must match the staging dataset's location
+defaultDataset: mawm_final
+defaultAssertionDataset: mawm_audit
+dataformCoreVersion: 3.2.0
+vars:
+  staging_dataset: edwmwos_staging_v2   # where the WMOS/Oracle staging tables are
+  run_id: "poc1"                        # label stored with every run (override per run if you like)

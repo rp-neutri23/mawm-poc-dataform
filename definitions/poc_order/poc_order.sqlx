@@ -1,0 +1,25 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 2: the good rows, in MAWM shape.
+
+config {
+  type: "table",
+  schema: "mawm_final",
+  tags: ["poc_order"],
+  description: "POC_ORDER: rows that passed every check",
+  assertions: {
+    uniqueKey: ["ORG_ID", "ORDER_ID"],
+    nonNull: ["ORG_ID", "ORDER_ID", "CUSTOMER_ID", "ORDER_AMOUNT"]
+  }
+}
+
+SELECT
+  ORG_ID,
+  ORDER_ID,
+  CUSTOMER_ID,
+  CUSTOMER_NAME,
+  ORDER_AMOUNT,
+  ORDER_DATE,
+  ORDER_YEAR,
+  AMOUNT_WITH_GST
+FROM ${ref("poc_order_mapped")}
+WHERE REJECT_REASON IS NULL

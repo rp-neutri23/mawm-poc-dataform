@@ -1,0 +1,42 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 1: every customers row mapped to POC_CUSTOMER, with the original values (SOURCE_*)
+-- and REJECT_REASON listing every rule the row breaks (empty = row is good).
+
+config {
+  type: "table",
+  schema: "mawm_work",
+  tags: ["poc_customer"],
+  description: "POC_CUSTOMER: all customers rows mapped, with SOURCE_* values and REJECT_REASON"
+}
+
+WITH mapped AS (
+  SELECT
+    -- ORG_ID  <-  rule: 'POC_ORG'
+    ${convert.toString("'POC_ORG'")} AS ORG_ID,
+    CAST('POC_ORG' AS STRING) AS SOURCE_ORG_ID,
+    -- CUSTOMER_ID  <-  customers.id
+    ${convert.toString("customers.id")} AS CUSTOMER_ID,
+    CAST(customers.id AS STRING) AS SOURCE_CUSTOMER_ID,
+    -- CUSTOMER_NAME  <-  customers.name
+    ${convert.toString("customers.name")} AS CUSTOMER_NAME,
+    CAST(customers.name AS STRING) AS SOURCE_CUSTOMER_NAME,
+    -- CREATED_DATE_TIME  <-  customers.created_at
+    ${convert.toDateTime("customers.created_at")} AS CREATED_DATE_TIME,
+    CAST(customers.created_at AS STRING) AS SOURCE_CREATED_DATE_TIME
+  FROM ${ref("customers")} AS customers
+)
+
+SELECT
+  mapped.*,
+  NULLIF(ARRAY_TO_STRING([
+    IF(ORG_ID IS NULL, 'MISSING:ORG_ID', NULL),
+    IF(LENGTH(ORG_ID) > 50, 'TOO_LONG:ORG_ID', NULL),
+    IF(CUSTOMER_ID IS NULL, 'MISSING:CUSTOMER_ID', NULL),
+    IF(LENGTH(CUSTOMER_ID) > 50, 'TOO_LONG:CUSTOMER_ID', NULL),
+    IF(CUSTOMER_NAME IS NULL, 'MISSING:CUSTOMER_NAME', NULL),
+    IF(LENGTH(CUSTOMER_NAME) > 100, 'TOO_LONG:CUSTOMER_NAME', NULL),
+    IF(SOURCE_CREATED_DATE_TIME IS NOT NULL AND TRIM(SOURCE_CREATED_DATE_TIME) != '' AND CREATED_DATE_TIME IS NULL, 'BAD_DATETIME:CREATED_DATE_TIME=' || SOURCE_CREATED_DATE_TIME, NULL),
+    IF(COUNT(*) OVER (PARTITION BY ORG_ID, CUSTOMER_ID) > 1, 'DUPLICATE_KEY', NULL)
+  ], '; '), '') AS REJECT_REASON,
+  '${dataform.projectConfig.vars.run_id}' AS RUN_ID
+FROM mapped

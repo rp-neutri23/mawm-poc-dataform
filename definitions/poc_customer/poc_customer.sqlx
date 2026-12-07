@@ -1,0 +1,21 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 2: the good rows, in MAWM shape.
+
+config {
+  type: "table",
+  schema: "mawm_final",
+  tags: ["poc_customer"],
+  description: "POC_CUSTOMER: rows that passed every check",
+  assertions: {
+    uniqueKey: ["ORG_ID", "CUSTOMER_ID"],
+    nonNull: ["ORG_ID", "CUSTOMER_ID", "CUSTOMER_NAME"]
+  }
+}
+
+SELECT
+  ORG_ID,
+  CUSTOMER_ID,
+  CUSTOMER_NAME,
+  CREATED_DATE_TIME
+FROM ${ref("poc_customer_mapped")}
+WHERE REJECT_REASON IS NULL

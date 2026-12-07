@@ -1,0 +1,17 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 4: one row per run: staging rows vs good rows vs rejected rows.
+
+config {
+  type: "incremental",
+  schema: "mawm_audit",
+  tags: ["poc_order"],
+  description: "POC_ORDER: row counts per run (source = good + rejected)"
+}
+
+SELECT
+  '${dataform.projectConfig.vars.run_id}' AS run_id,
+  CURRENT_TIMESTAMP() AS run_time,
+  'POC_ORDER' AS mawm_table,
+  (SELECT COUNT(*) FROM ${ref("orders")}) AS source_rows,
+  (SELECT COUNT(*) FROM ${ref("poc_order")}) AS good_rows,
+  (SELECT COUNT(*) FROM ${ref("poc_order_rejects")}) AS rejected_rows

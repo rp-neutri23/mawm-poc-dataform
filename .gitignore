@@ -1,0 +1,5 @@
+node_modules/
+.df-credentials.json
+__pycache__/
+~$*.xlsx
+*.zip

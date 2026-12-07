@@ -1,0 +1,17 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Test: fails if any staging row went missing or was doubled (e.g. by a join).
+
+config {
+  type: "assertion",
+  tags: ["poc_customer"],
+  description: "POC_CUSTOMER: every customers row ends up in good or rejected exactly once"
+}
+
+SELECT source_rows, good_rows, rejected_rows
+FROM (
+  SELECT
+    (SELECT COUNT(*) FROM ${ref("customers")}) AS source_rows,
+    (SELECT COUNT(*) FROM ${ref("poc_customer")}) AS good_rows,
+    (SELECT COUNT(*) FROM ${ref("poc_customer_rejects")}) AS rejected_rows
+)
+WHERE source_rows != good_rows + rejected_rows

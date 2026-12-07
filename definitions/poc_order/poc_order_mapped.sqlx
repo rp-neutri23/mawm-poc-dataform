@@ -1,0 +1,63 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 1: every orders row mapped to POC_ORDER, with the original values (SOURCE_*)
+-- and REJECT_REASON listing every rule the row breaks (empty = row is good).
+
+config {
+  type: "table",
+  schema: "mawm_work",
+  tags: ["poc_order"],
+  description: "POC_ORDER: all orders rows mapped, with SOURCE_* values and REJECT_REASON"
+}
+
+WITH mapped AS (
+  SELECT
+    -- ORG_ID  <-  rule: 'POC_ORG'
+    ${convert.toString("'POC_ORG'")} AS ORG_ID,
+    CAST('POC_ORG' AS STRING) AS SOURCE_ORG_ID,
+    -- ORDER_ID  <-  orders.order_id
+    ${convert.toString("orders.order_id")} AS ORDER_ID,
+    CAST(orders.order_id AS STRING) AS SOURCE_ORDER_ID,
+    -- CUSTOMER_ID  <-  orders.customer_id
+    ${convert.toString("orders.customer_id")} AS CUSTOMER_ID,
+    CAST(orders.customer_id AS STRING) AS SOURCE_CUSTOMER_ID,
+    -- CUSTOMER_NAME  <-  customers.name (joined)
+    ${convert.toString("customers.name")} AS CUSTOMER_NAME,
+    CAST(customers.name AS STRING) AS SOURCE_CUSTOMER_NAME,
+    -- ORDER_AMOUNT  <-  orders.amount
+    ${convert.toDecimal("orders.amount", 2)} AS ORDER_AMOUNT,
+    CAST(orders.amount AS STRING) AS SOURCE_ORDER_AMOUNT,
+    -- ORDER_DATE  <-  orders.order_date
+    ${convert.toDate("orders.order_date")} AS ORDER_DATE,
+    CAST(orders.order_date AS STRING) AS SOURCE_ORDER_DATE,
+    -- ORDER_YEAR  <-  rule: EXTRACT(YEAR FROM orders.order_date)
+    ${convert.toInteger("EXTRACT(YEAR FROM orders.order_date)")} AS ORDER_YEAR,
+    CAST(EXTRACT(YEAR FROM orders.order_date) AS STRING) AS SOURCE_ORDER_YEAR,
+    -- AMOUNT_WITH_GST  <-  rule: ROUND(orders.amount * 1.18, 2)
+    ${convert.toDecimal("ROUND(orders.amount * 1.18, 2)", 2)} AS AMOUNT_WITH_GST,
+    CAST(ROUND(orders.amount * 1.18, 2) AS STRING) AS SOURCE_AMOUNT_WITH_GST
+  FROM ${ref("orders")} AS orders
+  LEFT JOIN ${ref("customers")} AS customers
+    ON customers.id = orders.customer_id
+)
+
+SELECT
+  mapped.*,
+  NULLIF(ARRAY_TO_STRING([
+    IF(ORG_ID IS NULL, 'MISSING:ORG_ID', NULL),
+    IF(LENGTH(ORG_ID) > 50, 'TOO_LONG:ORG_ID', NULL),
+    IF(ORDER_ID IS NULL, 'MISSING:ORDER_ID', NULL),
+    IF(LENGTH(ORDER_ID) > 50, 'TOO_LONG:ORDER_ID', NULL),
+    IF(CUSTOMER_ID IS NULL, 'MISSING:CUSTOMER_ID', NULL),
+    IF(LENGTH(CUSTOMER_ID) > 50, 'TOO_LONG:CUSTOMER_ID', NULL),
+    IF(LENGTH(CUSTOMER_NAME) > 100, 'TOO_LONG:CUSTOMER_NAME', NULL),
+    IF(SOURCE_ORDER_AMOUNT IS NOT NULL AND TRIM(SOURCE_ORDER_AMOUNT) != '' AND ORDER_AMOUNT IS NULL, 'BAD_DECIMAL:ORDER_AMOUNT=' || SOURCE_ORDER_AMOUNT, NULL),
+    IF(ORDER_AMOUNT IS NULL, 'MISSING:ORDER_AMOUNT', NULL),
+    IF(ABS(ORDER_AMOUNT) >= 1e8, 'TOO_BIG:ORDER_AMOUNT', NULL),
+    IF(SOURCE_ORDER_DATE IS NOT NULL AND TRIM(SOURCE_ORDER_DATE) != '' AND ORDER_DATE IS NULL, 'BAD_DATE:ORDER_DATE=' || SOURCE_ORDER_DATE, NULL),
+    IF(SOURCE_ORDER_YEAR IS NOT NULL AND TRIM(SOURCE_ORDER_YEAR) != '' AND ORDER_YEAR IS NULL, 'BAD_INTEGER:ORDER_YEAR=' || SOURCE_ORDER_YEAR, NULL),
+    IF(SOURCE_AMOUNT_WITH_GST IS NOT NULL AND TRIM(SOURCE_AMOUNT_WITH_GST) != '' AND AMOUNT_WITH_GST IS NULL, 'BAD_DECIMAL:AMOUNT_WITH_GST=' || SOURCE_AMOUNT_WITH_GST, NULL),
+    IF(ABS(AMOUNT_WITH_GST) >= 1e10, 'TOO_BIG:AMOUNT_WITH_GST', NULL),
+    IF(COUNT(*) OVER (PARTITION BY ORG_ID, ORDER_ID) > 1, 'DUPLICATE_KEY', NULL)
+  ], '; '), '') AS REJECT_REASON,
+  '${dataform.projectConfig.vars.run_id}' AS RUN_ID
+FROM mapped

@@ -1,0 +1,17 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Test: fails if any staging row went missing or was doubled (e.g. by a join).
+
+config {
+  type: "assertion",
+  tags: ["poc_item"],
+  description: "POC_ITEM: every products row ends up in good or rejected exactly once"
+}
+
+SELECT source_rows, good_rows, rejected_rows
+FROM (
+  SELECT
+    (SELECT COUNT(*) FROM ${ref("products")}) AS source_rows,
+    (SELECT COUNT(*) FROM ${ref("poc_item")}) AS good_rows,
+    (SELECT COUNT(*) FROM ${ref("poc_item_rejects")}) AS rejected_rows
+)
+WHERE source_rows != good_rows + rejected_rows

@@ -1,0 +1,13 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 3: the rows that failed, with the reason and the original values.
+
+config {
+  type: "table",
+  schema: "mawm_rejects",
+  tags: ["poc_item"],
+  description: "POC_ITEM: rows that failed a check, with REJECT_REASON"
+}
+
+SELECT *
+FROM ${ref("poc_item_mapped")}
+WHERE REJECT_REASON IS NOT NULL

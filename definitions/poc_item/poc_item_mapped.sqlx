@@ -1,0 +1,51 @@
+-- GENERATED from the mapping sheet by tools/generate.py. Do not edit: change the sheet and regenerate.
+-- Step 1: every products row mapped to POC_ITEM, with the original values (SOURCE_*)
+-- and REJECT_REASON listing every rule the row breaks (empty = row is good).
+
+config {
+  type: "table",
+  schema: "mawm_work",
+  tags: ["poc_item"],
+  description: "POC_ITEM: all products rows mapped, with SOURCE_* values and REJECT_REASON"
+}
+
+WITH mapped AS (
+  SELECT
+    -- ORG_ID  <-  rule: 'POC_ORG'
+    ${convert.toString("'POC_ORG'")} AS ORG_ID,
+    CAST('POC_ORG' AS STRING) AS SOURCE_ORG_ID,
+    -- ITEM_ID  <-  products.product_id
+    ${convert.toString("products.product_id")} AS ITEM_ID,
+    CAST(products.product_id AS STRING) AS SOURCE_ITEM_ID,
+    -- DESCRIPTION  <-  products.product_name
+    ${convert.toString("products.product_name")} AS DESCRIPTION,
+    CAST(products.product_name AS STRING) AS SOURCE_DESCRIPTION,
+    -- PRODUCT_CLASS  <-  products.category
+    ${convert.toString("products.category")} AS PRODUCT_CLASS,
+    CAST(products.category AS STRING) AS SOURCE_PRODUCT_CLASS,
+    -- UNIT_PRICE  <-  products.price
+    ${convert.toDecimal("products.price", 2)} AS UNIT_PRICE,
+    CAST(products.price AS STRING) AS SOURCE_UNIT_PRICE,
+    -- PRICE_BAND  <-  rule: CASE WHEN products.price >= 10000 THEN 'HIGH' WHEN products.price >= 1000 THEN 'MEDIUM' ELSE 'LOW' END
+    ${convert.toString("CASE WHEN products.price >= 10000 THEN 'HIGH' WHEN products.price >= 1000 THEN 'MEDIUM' ELSE 'LOW' END")} AS PRICE_BAND,
+    CAST(CASE WHEN products.price >= 10000 THEN 'HIGH' WHEN products.price >= 1000 THEN 'MEDIUM' ELSE 'LOW' END AS STRING) AS SOURCE_PRICE_BAND
+  FROM ${ref("products")} AS products
+)
+
+SELECT
+  mapped.*,
+  NULLIF(ARRAY_TO_STRING([
+    IF(ORG_ID IS NULL, 'MISSING:ORG_ID', NULL),
+    IF(LENGTH(ORG_ID) > 50, 'TOO_LONG:ORG_ID', NULL),
+    IF(ITEM_ID IS NULL, 'MISSING:ITEM_ID', NULL),
+    IF(LENGTH(ITEM_ID) > 50, 'TOO_LONG:ITEM_ID', NULL),
+    IF(DESCRIPTION IS NULL, 'MISSING:DESCRIPTION', NULL),
+    IF(LENGTH(DESCRIPTION) > 100, 'TOO_LONG:DESCRIPTION', NULL),
+    IF(LENGTH(PRODUCT_CLASS) > 50, 'TOO_LONG:PRODUCT_CLASS', NULL),
+    IF(SOURCE_UNIT_PRICE IS NOT NULL AND TRIM(SOURCE_UNIT_PRICE) != '' AND UNIT_PRICE IS NULL, 'BAD_DECIMAL:UNIT_PRICE=' || SOURCE_UNIT_PRICE, NULL),
+    IF(ABS(UNIT_PRICE) >= 1e8, 'TOO_BIG:UNIT_PRICE', NULL),
+    IF(LENGTH(PRICE_BAND) > 10, 'TOO_LONG:PRICE_BAND', NULL),
+    IF(COUNT(*) OVER (PARTITION BY ORG_ID, ITEM_ID) > 1, 'DUPLICATE_KEY', NULL)
+  ], '; '), '') AS REJECT_REASON,
+  '${dataform.projectConfig.vars.run_id}' AS RUN_ID
+FROM mapped
